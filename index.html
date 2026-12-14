@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Superhera Sizing API</title>
+  <meta name="description" content="API reference for the Superhera Sizing API.">
+  <link rel="icon" href="data:,">
+</head>
+<body>
+  <div id="app"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.25.0"></script>
+  <script>
+    Scalar.createApiReference('#app', {
+      url: './openapi.json',
+      theme: 'kepler',
+      hideDownloadButton: false,
+      metaData: { title: 'Superhera Sizing API' },
+    })
+  </script>
+</body>
+</html>

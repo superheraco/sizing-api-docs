@@ -1,0 +1,813 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Superhera Sizing API",
+    "description": "Submit a shopper's front + side photos and demographics for a product, poll for the recommended size. Secret keys (sk_) are for your server; publishable keys (pk_) are for the browser, create-only, from allow-listed origins.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://app.superhera.co",
+      "description": "Production"
+    }
+  ],
+  "paths": {
+    "/api/v1/products": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "List the client's catalog (secret keys only)",
+        "description": "Products attached to your catalog by Superhera. sizing_available is false until a fitting card exists for the SKU.",
+        "operationId": "1ce27f90dd8c39cea9520bf45d58c7c2",
+        "responses": {
+          "200": {
+            "description": "Catalog",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "properties": {
+                          "sku": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "product_type": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "size_categories": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "product_version": {
+                            "type": "integer"
+                          },
+                          "sizing_available": {
+                            "type": "boolean"
+                          }
+                        },
+                        "type": "object"
+                      }
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Publishable key used"
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          }
+        ]
+      }
+    },
+    "/api/v1/sizing-requests": {
+      "post": {
+        "tags": [
+          "Sizing requests"
+        ],
+        "summary": "Submit two photos + demographics for a size recommendation",
+        "description": "Returns 202 immediately; poll GET /sizing-requests/{id}. Publishable keys also receive a one-time result_token that is required to read the result.",
+        "operationId": "f95c70d572fdfee0a320a6ad66901ad8",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "front",
+                  "side",
+                  "sku",
+                  "gender",
+                  "height_in",
+                  "age"
+                ],
+                "properties": {
+                  "front": {
+                    "description": "Front-facing full-body photo. JPEG, PNG or HEIC, up to 20 MB.",
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "side": {
+                    "description": "Side-facing full-body photo. JPEG, PNG or HEIC, up to 20 MB.",
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "back": {
+                    "description": "Optional. Back-facing full-body photo. JPEG, PNG or HEIC, up to 20 MB.",
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "sku": {
+                    "description": "Your product SKU, as listed by GET /products.",
+                    "type": "string"
+                  },
+                  "gender": {
+                    "description": "Scan type.",
+                    "type": "string",
+                    "enum": [
+                      "male",
+                      "female"
+                    ]
+                  },
+                  "height_in": {
+                    "description": "Height in inches. Required unless height_cm is sent.",
+                    "type": "number",
+                    "maximum": 96,
+                    "minimum": 36
+                  },
+                  "height_cm": {
+                    "description": "Height in centimetres. Alternative to height_in.",
+                    "type": "number",
+                    "maximum": 244,
+                    "minimum": 91
+                  },
+                  "weight_lb": {
+                    "description": "Optional. Weight in pounds.",
+                    "type": "number",
+                    "maximum": 600,
+                    "minimum": 40
+                  },
+                  "weight_kg": {
+                    "description": "Optional. Weight in kilograms. Alternative to weight_lb.",
+                    "type": "number",
+                    "maximum": 272,
+                    "minimum": 18
+                  },
+                  "age": {
+                    "description": "Age in years. Required unless date_of_birth is sent.",
+                    "type": "integer",
+                    "maximum": 100,
+                    "minimum": 5
+                  },
+                  "date_of_birth": {
+                    "description": "Date of birth (YYYY-MM-DD). Alternative to age.",
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "external_ref": {
+                    "description": "Optional. Your own identifier for the shopper or session. Requests with the same value are linked to the same person.",
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "consent_granted": {
+                    "description": "Required for shoppers under 13: set to true once parental or guardian consent has been captured.",
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "status": {
+                      "type": "string",
+                      "example": "processing"
+                    },
+                    "poll_url": {
+                      "type": "string"
+                    },
+                    "result_token": {
+                      "description": "Publishable keys only — send as X-Result-Token when polling",
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error or unknown SKU (code unknown_sku)"
+          },
+          "401": {
+            "description": "Missing/invalid key"
+          },
+          "403": {
+            "description": "Origin not allowed (publishable keys)"
+          },
+          "429": {
+            "description": "Rate limited"
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          }
+        ]
+      }
+    },
+    "/api/v1/sizing-requests/{id}": {
+      "get": {
+        "tags": [
+          "Sizing requests"
+        ],
+        "summary": "Read a sizing request and, once complete, its result",
+        "operationId": "29f129f521d54ea73528b59ef191843c",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "wait",
+            "in": "query",
+            "description": "Long-poll up to this many seconds (server cap, default 10) for a terminal status",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10
+            }
+          },
+          {
+            "name": "X-Result-Token",
+            "in": "header",
+            "description": "Required with publishable keys",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "processing",
+                        "complete",
+                        "failed"
+                      ]
+                    },
+                    "sku": {
+                      "type": "string"
+                    },
+                    "external_ref": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "completed_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "result": {
+                      "properties": {
+                        "size": {
+                          "type": "string",
+                          "example": "M",
+                          "nullable": true
+                        },
+                        "size_category": {
+                          "description": "R regular, T tall, T2 taller, Y youth",
+                          "type": "string",
+                          "example": "R",
+                          "nullable": true
+                        },
+                        "placement": {
+                          "description": "Where within the size the body lands",
+                          "type": "string",
+                          "enum": [
+                            "low",
+                            "medium",
+                            "high"
+                          ],
+                          "nullable": true
+                        },
+                        "confidence": {
+                          "type": "string",
+                          "enum": [
+                            "high",
+                            "medium",
+                            "review"
+                          ],
+                          "nullable": true
+                        },
+                        "placements": {
+                          "description": "Where each graded width measurement (bust/chest, waist, low hip) lands on the size chart — its own size, not necessarily the recommended one. Empty when the chart does not grade them.",
+                          "type": "array",
+                          "items": {
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "example": "bust"
+                              },
+                              "label": {
+                                "type": "string",
+                                "example": "Bust"
+                              },
+                              "size_label": {
+                                "type": "string",
+                                "example": "Medium"
+                              },
+                              "position": {
+                                "description": "0–1 within that size's band",
+                                "type": "number"
+                              },
+                              "third": {
+                                "type": "string",
+                                "enum": [
+                                  "lower",
+                                  "middle",
+                                  "upper"
+                                ]
+                              },
+                              "third_label": {
+                                "type": "string",
+                                "enum": [
+                                  "Low",
+                                  "Mid",
+                                  "High"
+                                ]
+                              },
+                              "note": {
+                                "type": "string",
+                                "example": "above the largest size",
+                                "nullable": true
+                              }
+                            },
+                            "type": "object"
+                          }
+                        },
+                        "flags": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "product_version": {
+                          "type": "integer"
+                        },
+                        "measurements": {
+                          "description": "Body measurements in inches, keyed by name",
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        },
+                        "height_in": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "weight_lb": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "units": {
+                          "type": "object"
+                        }
+                      },
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "selected_size": {
+                      "description": "The size that will be ordered: engine (ai), portal edit (manual), or the shopper's own pick (shopper)",
+                      "properties": {
+                        "size": {
+                          "type": "string"
+                        },
+                        "size_category": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "ai",
+                            "manual",
+                            "athlete",
+                            "shopper"
+                          ]
+                        },
+                        "updated_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "type": "object",
+                      "nullable": true
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Result token missing/invalid (publishable keys)"
+          },
+          "404": {
+            "description": "Unknown id for this client"
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          }
+        ]
+      }
+    },
+    "/api/v1/sizing-requests/{id}/selected-size": {
+      "post": {
+        "tags": [
+          "Sizing requests"
+        ],
+        "summary": "Record the size the shopper actually chose",
+        "description": "Writes the shopper's pick back to the Superhera portal as the selected size for this person and product (e.g. recommended M, chose L). The size must be one of the options around the recommendation (two steps either way on the product's chart); a 422 lists them. size_category defaults to the recommended length variant. Allowed once the request is complete. Publishable keys need X-Result-Token.",
+        "operationId": "900b7e5fc3fd5402b174f4ff15612944",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "required": [
+                  "size"
+                ],
+                "properties": {
+                  "size": {
+                    "type": "string",
+                    "maxLength": 20,
+                    "example": "L"
+                  },
+                  "size_category": {
+                    "type": "string",
+                    "enum": [
+                      "R",
+                      "T",
+                      "T2",
+                      "Y"
+                    ],
+                    "nullable": true
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The request (same shape as GET) with selected_size filled"
+          },
+          "422": {
+            "description": "Size not among the offered options (code unavailable_size, options listed)"
+          },
+          "409": {
+            "description": "Request is not complete yet, or has no recommendation to choose from"
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          }
+        ]
+      }
+    },
+    "/api/v1/sizing-requests/{id}/shopper": {
+      "patch": {
+        "tags": [
+          "Sizing requests"
+        ],
+        "summary": "Attach the shopper's name and/or email to their portal record (secret keys only)",
+        "description": "Optional. Replaces the placeholder name / synthetic email of the person behind this request. Does not enable portal login or automatic emails.",
+        "operationId": "4813180be373a7a5abf565d2263a4009",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated shopper",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error, e.g. email already in use"
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          }
+        ]
+      }
+    },
+    "/api/v1/webhook-deliveries": {
+      "get": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "Recent webhook deliveries",
+        "operationId": "cba593b1bb2fca465230f52ee8196b73",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "delivered",
+                "dead"
+              ]
+            }
+          },
+          {
+            "name": "sizing_request_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Cursor: return deliveries older than this delivery id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Newest first, up to 100; pass the last id as `before` for the next page"
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          }
+        ]
+      }
+    },
+    "/api/v1/webhook-deliveries/{id}/replay": {
+      "post": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "Resend a dead delivery (new attempt, same payload)",
+        "operationId": "3ba92b589a9083dec61a5eaa6620dd43",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Queued"
+          },
+          "409": {
+            "description": "Delivery is not dead (still pending or already delivered)"
+          },
+          "404": {
+            "description": "Unknown id for this client"
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          }
+        ]
+      }
+    },
+    "/api/v1/webhooks": {
+      "get": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "List webhook subscriptions",
+        "operationId": "9646772499377ee68e7964491ef39e03",
+        "responses": {
+          "200": {
+            "description": "Subscriptions (secrets are never returned)"
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "Register a webhook endpoint",
+        "description": "Returns the signing secret once. Verify deliveries by recomputing HMAC-SHA256 of \"<X-Superhera-Timestamp>.<raw body>\" with it and comparing to the v1 part of X-Superhera-Signature.",
+        "operationId": "76bbf77e1fa33990655deba367517d5e",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "required": [
+                  "url"
+                ],
+                "properties": {
+                  "url": {
+                    "description": "https endpoint",
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "events": {
+                    "description": "Defaults to all events",
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "sizing_request.completed",
+                        "sizing_request.failed"
+                      ]
+                    }
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created; includes secret (whsec_…) exactly once"
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          }
+        ]
+      }
+    },
+    "/api/v1/webhooks/{id}": {
+      "delete": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "Deactivate a webhook subscription",
+        "description": "The endpoint stops receiving events immediately; its delivery history is kept.",
+        "operationId": "0c0efbe5271b3e83b7c60e25855415d6",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deactivated"
+          },
+          "404": {
+            "description": "Unknown id for this client"
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerKey": {
+        "type": "http",
+        "description": "Authorization: Bearer sk_live_… or pk_live_…",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Sizing requests"
+    },
+    {
+      "name": "Catalog"
+    },
+    {
+      "name": "Webhooks"
+    }
+  ]
+}
